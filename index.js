@@ -1,12 +1,19 @@
 /**
  * Proyecto Formativo: TEJOGEST PRO - Sistema de Gestión de Canchas de Tejo
- * Evidencia: GA7-220501096-AA5-EV03 - Diseño y desarrollo de servicios web - proyecto
+ * Evidencias: GA7-220501096-AA5-EV03 / GA8-220501096-AA1-EV01
  * Aprendiz: Cristian Camilo Chaves Zamora
  */
 
 const express = require('express');
+const {
+    ESTADOS_CANCHA_VALIDOS,
+    validarCredenciales,
+    validarEstadoCancha,
+    validarReserva
+} = require('./utils/validaciones');
+
 const app = express();
-const PORT = 3000;
+const PORT = process.env.PORT || 3000;
 
 // Middleware para interpretar peticiones en formato JSON
 app.use(express.json());
@@ -31,20 +38,16 @@ let reservas = [
 // 1. SERVICIO DE AUTENTICACIÓN (Inicio de sesión)
 // ==========================================
 app.post('/api/auth/login', (req, res) => {
-    const { usuario, password } = req.body;
+    const { usuario, password } = req.body || {};
+    const resultado = validarCredenciales(usuario, password, usuarios);
 
-    if (!usuario || !password) {
-        return res.status(400).json({ error: 'Debe enviar usuario y contraseña.' });
-    }
-
-    const userFound = usuarios.find(u => u.usuario === usuario && u.password === password);
-    if (!userFound) {
-        return res.status(401).json({ error: 'Error en la autenticación: credenciales inválidas.' });
+    if (!resultado.valido) {
+        return res.status(resultado.codigo).json({ error: resultado.error });
     }
 
     res.status(200).json({
         mensaje: 'Autenticación satisfactoria',
-        usuario: { id: userFound.id, usuario: userFound.usuario, rol: userFound.rol }
+        usuario: resultado.usuario
     });
 });
 
@@ -58,15 +61,21 @@ app.get('/api/canchas', (req, res) => {
 
 // Actualizar estado de una cancha (Disponible / Ocupada / Mantenimiento)
 app.put('/api/canchas/:id', (req, res) => {
-    const id = parseInt(req.params.id);
-    const { estado } = req.body;
+    const id = parseInt(req.params.id, 10);
+    const { estado } = req.body || {};
     const cancha = canchas.find(c => c.id === id);
 
     if (!cancha) {
         return res.status(404).json({ error: 'Cancha no encontrada.' });
     }
 
-    cancha.estado = estado || cancha.estado;
+    if (!estado || !validarEstadoCancha(estado)) {
+        return res.status(400).json({
+            error: `Estado inválido. Valores permitidos: ${ESTADOS_CANCHA_VALIDOS.join(', ')}.`
+        });
+    }
+
+    cancha.estado = estado;
     res.status(200).json({ mensaje: 'Estado de cancha actualizado correctamente.', cancha });
 });
 
@@ -80,22 +89,22 @@ app.get('/api/reservas', (req, res) => {
 
 // Crear una nueva reserva
 app.post('/api/reservas', (req, res) => {
-    const { cliente, telefono, canchaId, fecha, hora } = req.body;
+    const { cliente, telefono, fecha, hora } = req.body || {};
+    const resultado = validarReserva(req.body, canchas);
 
-    if (!cliente || !canchaId || !fecha || !hora) {
-        return res.status(400).json({ error: 'Faltan campos obligatorios (cliente, canchaId, fecha, hora).' });
+    if (!resultado.valido) {
+        return res.status(resultado.codigo).json({ error: resultado.error });
     }
 
-    const canchaExiste = canchas.find(c => c.id === parseInt(canchaId));
-    if (!canchaExiste) {
-        return res.status(404).json({ error: 'La cancha seleccionada no existe.' });
-    }
+    const nuevoId = reservas.length > 0
+        ? Math.max(...reservas.map(r => r.id)) + 1
+        : 1;
 
     const nuevaReserva = {
-        id: reservas.length + 1,
+        id: nuevoId,
         cliente,
         telefono: telefono || 'Sin teléfono',
-        canchaId: parseInt(canchaId),
+        canchaId: resultado.canchaId,
         fecha,
         hora,
         estado: 'Confirmada'
@@ -107,7 +116,7 @@ app.post('/api/reservas', (req, res) => {
 
 // Cancelar / eliminar una reserva
 app.delete('/api/reservas/:id', (req, res) => {
-    const id = parseInt(req.params.id);
+    const id = parseInt(req.params.id, 10);
     const index = reservas.findIndex(r => r.id === id);
 
     if (index === -1) {

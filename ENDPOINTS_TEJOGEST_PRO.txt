@@ -1,0 +1,32 @@
+LISTADO DE ENDPOINTS - API REST TEJOGEST PRO
+Evidencia: GA7-220501096-AA5-EV04
+Aprendiz: Cristian Camilo Chaves Zamora
+URL Base: http://localhost:3000
+
+1. Autenticación (Iniciar Sesión)
+   - Método: POST
+   - URL: http://localhost:3000/api/auth/login
+   - Body (JSON): {"usuario": "admin", "password": "123"}
+
+2. Listar Canchas de Tejo
+   - Método: GET
+   - URL: http://localhost:3000/api/canchas
+
+3. Actualizar Estado de Cancha
+   - Método: PUT
+   - URL: http://localhost:3000/api/canchas/1
+   - Body (JSON): {"estado": "Ocupada"}
+
+4. Listar Reservas Activas
+   - Método: GET
+   - URL: http://localhost:3000/api/reservas
+
+5. Crear Nueva Reserva
+   - Método: POST
+   - URL: http://localhost:3000/api/reservas
+   - Body (JSON): {"cliente": "Juan Rodríguez", "telefono": "3001234567", "canchaId": 2, "fecha": "2026-11-26", "hora": "19:00"}
+
+6. Cancelar Reserva
+   - Método: DELETE
+   - URL: http://localhost:3000/api/reservas/1
+   
